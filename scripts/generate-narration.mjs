@@ -237,11 +237,59 @@ function buildPhrasesFromWords(words, offsetSec, fallbackSentence, segStart, seg
   });
 }
 
+function validateOpeningHook(openingText) {
+  const clean = String(openingText || "").replace(/\s+/g, " ").trim();
+  const words = clean.split(/\s+/).filter(Boolean);
+  const firstTenWords = words.slice(0, 10);
+  const firstTenText = firstTenWords.join(" ");
+  const errors = [];
+
+  if (words.length < 5) {
+    errors.push(`Opening hook has only ${words.length} words (need a complete 5-10 word scroll-stopper).`);
+  }
+
+  const bannedOpeningPatterns = [
+    { re: /^(hi|hello|hey|greetings|welcome)\b/i, label: "greeting opener" },
+    { re: /^(today|in this video|let'?s|we'?re going to|have you ever|ever wondered|imagine|picture this)\b/i, label: "throat-clearing opener" },
+    { re: /^(in (the year )?\d{3,4}|back in \d{3,4}|on [a-z]+ \d{1,2}|long ago|once upon)\b/i, label: "dates-first or storybook opener" },
+  ];
+  for (const { re, label } of bannedOpeningPatterns) {
+    if (re.test(firstTenText)) {
+      errors.push(`Banned ${label} detected in first 10 words: "${firstTenText}"`);
+    }
+  }
+
+  if (/\b(fast-paced|world where|secret to|dive into|unlock|game-changer|revolutionize)\b/i.test(firstTenText)) {
+    errors.push(`Banned generic framing / AI-slop phrase in first 10 words: "${firstTenText}"`);
+  }
+
+  // Opening tension clause must conclude or pivot within the first 10-11 words (or deliver tension inside first 10 words)
+  const firstSentenceMatch = clean.match(/^[^.!?]+[.!?]?/);
+  const firstSentenceWords = (firstSentenceMatch ? firstSentenceMatch[0] : clean).trim().split(/\s+/).filter(Boolean);
+  const hasPunctBreakIn10 = firstTenWords.slice(0, 10).some((w) => /[.!?;:—]$/.test(w));
+  if (firstSentenceWords.length > 13 && !hasPunctBreakIn10) {
+    errors.push(
+      `Opening sentence runs ${firstSentenceWords.length} words with no break inside the first 10 words ("${firstTenText}"). Tighten the scroll-stopper hook into the first 10 words.`
+    );
+  }
+
+  const tensionSignalRe =
+    /\b(never|not|no|cannot|can't|doesn't|don't|isn't|without|zero|blind|invisible|silent|missing|erases?|deletes?|forgets?|kills?|stops?|breaks?|lies?|illusion|paradox|myth|wrong|hidden|secretly|actually|strangely|impossible|every|dozens|hundreds|thousands|millions|billions|\d+)\b|[?]/i;
+  if (!tensionSignalRe.test(firstTenText)) {
+    errors.push(
+      `First 10 words lack a clear tension/paradox/anomaly cue ("${firstTenText}"). Lead with a counterintuitive claim, anomaly, or surprising number.`
+    );
+  }
+
+  return { ok: errors.length === 0, firstTenWords: firstTenText, wordCount: words.length, errors };
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const inputPath = path.resolve(args.input || "narration.json");
   const outDir = path.resolve(args["out-dir"] || "assets/audio");
   const requestedEngine = String(args.engine || "auto").toLowerCase();
+  const validateOnly = Boolean(args["validate-only"]);
 
   if (!fs.existsSync(inputPath)) {
     console.error(`Missing narration script: ${inputPath}`);
@@ -253,6 +301,17 @@ async function main() {
   if (beats.length === 0) {
     console.error("narration.json must contain a non-empty 'beats' array.");
     process.exit(1);
+  }
+
+  const hookCheck = validateOpeningHook(beats[0]?.text);
+  if (!hookCheck.ok) {
+    console.error("Hook validation FAILED (First 10 Words Scroll-Stopper Rule):");
+    for (const err of hookCheck.errors) console.error(`  - ${err}`);
+    process.exit(1);
+  }
+  if (validateOnly) {
+    console.log(JSON.stringify({ ok: true, hookCheck }, null, 2));
+    return;
   }
 
   const ffmpeg = resolveFfmpegTool("ffmpeg");
