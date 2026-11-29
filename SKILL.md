@@ -2,14 +2,14 @@
 name: calm-explainer
 description: >-
   Turn any topic into a 45-60s 9:16 soothing, calming explainer video using HyperFrames.
-  Enforces slow glowing/contrast vector motion, a 5-10 word scroll-stopping hook with warm
-  unhurried free narration, procedural ambient audio, and dual-layer Liquid Glass + 4-color
-  AI-glow captions, following a preview-first workflow.
+  Enforces alternating 3D wireframe-glass and 2D glowing vector scenes, true audio-reactive
+  waveforms, a strict first-10-words scroll-stopper hook with warm free narration, Liquid Glass
+  + 4-color AI-glow captions, social metadata, preview-first review, and post-render cleanup.
 ---
 
 # Calm Explainer (`calm-explainer`)
 
-Directs **HyperFrames** (`hyperframes` skill) to transform any topic into a serene, high-craft **9:16 vertical (`1080×1920`, 30 fps)** explainer video. Every frame is deterministic HTML, CSS, SVG, and GSAP rendered via HyperFrames.
+Directs **HyperFrames** (`hyperframes` skill) to transform any topic into a serene, high-craft **9:16 vertical (`1080×1920`, 30 fps)** explainer video. Every frame is deterministic HTML, CSS, SVG, GSAP, and Three.js rendered via HyperFrames.
 
 Before writing compositions, also load the installed **`hyperframes`** and **`hyperframes-cli`** skills (`~/.gemini/config/skills/hyperframes/SKILL.md`) for the core render contract, and apply **`humanizer`** / **`no-ai-slop`** prose standards to all spoken and on-screen copy.
 
@@ -17,81 +17,85 @@ Before writing compositions, also load the installed **`hyperframes`** and **`hy
 
 ## Target Aesthetic & Guardrails
 
-1. **Visuals (Dual-Polarity, 1.6× Hero Scale, 2.5D Parallax & Grain)**:
-   - Default to **Deep Obsidian Glowing** (`#07090F` background, glowing SVG outlines, soft particles). Switch to **Warm Alabaster Contrast** (`#F7F5F0` background, crisp ink/indigo vectors, soft light motes) for bright/airy topics or user request.
-   - Scale hero SVG illustrations **1.6×** to occupy **35–45%+** of the frame width, with varied stroke weights (`2.5px` primary contours, `1px` internal details, `vector-effect="non-scaling-stroke"`).
-   - Motion & depth: slow continuous motion, **2.5D parallax** (`1.0 → 1.05` slow scale drift on hero stage, `0.3×` drift on background particles), write-on lines, morphs, motion paths, and a static **SVG noise grain overlay** (`opacity: 0.04`) to prevent gradient banding.
-2. **Safe Zones & Clutter-Free Hierarchy**:
-   - Keep top headers **≥ 14% below top** (`y ≥ 270px`). Place active captions at **72% vertical height** (`top: 1382px`, above bottom platform UI).
-   - **Never show both simultaneously:** per scene, render **either** the top chapter header with pill **or** the highlighted Liquid Glass AI-glow callout badge—never both.
+1. **Alternating 3D & 2D Studio Architecture**:
+   - **Context-Driven Medium Routing:** Alternate dynamically between **Full 3D scenes** (physical objects, artifacts, machinery, geography, spatial reveals) and **Full 2D scenes** (abstract rules, timelines, ratios, maps, cause-and-effect flows) per beat—never force 2D and 3D heroes into the same frame.
+   - **3D Wireframe Glass Style:** Render 3D objects in **translucent dark-glass + glowing edge-wireframe** (`EdgesGeometry` / `LineSegments` + subtle emissive rim) with slow, damped orbital drift (`power2.out` / `power3.inOut`, zero bounce).
+   - **Richer Object Variation:** Vary visual objects and animations across 3–4+ distinct beats per video.
+   - **2D Polarity, 1.6× Scale & Depth:** Default **Deep Obsidian Glowing** (`#07090F`) or **Warm Alabaster Contrast** (`#F7F5F0` for bright/airy topics); `1.6×` hero SVG scale (`2.5px` contours, `1px` details); `1.0 → 1.05` hero scale drift, `0.3×` particle drift, and static SVG grain (`opacity: 0.045`).
+2. **Spatial Accuracy, Safe Zones & Clutter-Free Hierarchy**:
+   - **Grid & Contact Math:** Derive flat surface/map/grid coordinates dynamically from `(col, row)` cell centers and snap meshes flush (`box.min.y === surfaceY`)—never hardcode arbitrary `(x, z)` offsets.
+   - **Uncropped `9:16` Framing:** Compute 3D camera distance from bounding-sphere radius and narrow `9:16` horizontal FOV so rotating objects stay clear of all viewport edges, top headers (**≥ 14% below top**, `y ≥ 270px`), and captions (**72% height**, `top: 1382px`).
+   - **Mutual Exclusion:** Per scene, render **either** the top chapter header pill **or** the Liquid Glass AI-glow callout badge—never both simultaneously.
 3. **Narration (Strict First-10-Words Scroll-Stopper + Unhurried Cadence)**:
-   - **45–60s total (`100–135` words)** across 4–5 beats at ~125–140 WPM with natural `0.4–0.7s` pauses.
-   - **First 10 Words Hard Rule:** The first 10 spoken words MUST deliver a complete high-tension curiosity-gap scroll-stopper (paradox, anomaly, or direct counterintuitive claim). Throat-clearing intros, greetings, dates-first openings (`"In the year 1846..."`), or generic framing are banned. Must pass the automated hook validation check before TTS/render.
-4. **Dual-Layer Captions (Word-Level Highlight + No Widows)**:
-   - **Active Captions (`72%` Y):** 3–5 word balanced phrases with calm **word-level active color highlighting** and widow/orphan prevention (`text-wrap: balance` + `\u00A0` joining the last two words).
-   - **Key Callout Badges:** **Apple Liquid Glass** pill (`backdrop-filter: blur` + specular rim) with soft orbiting **Google AI 4-color gradient glow** (`#4285F4`, `#EA4335`, `#FBBC05`, `#34A853`) on scenes without a top chapter header.
-5. **100% Free Audio & Social Metadata Bundle**:
-   - Primary: **Kokoro-82M** (`npx hyperframes tts`) per sentence/beat; Fallback: **Edge Neural TTS** (`msedge-tts`) with word-boundary metadata.
-   - Soundbed: Procedural FFmpeg ambient pad + subtle transition swells (`data-volume="0.42"`), softly mixed under `-16 LUFS` voice.
-   - Every render-confirmation prompt MUST output a ready-to-paste social copy block (in chat AND saved as `social_metadata.md` in the project folder).
+   - **45–60s (`100–135` words)** across 4–5 beats at ~125–140 WPM with `0.4–0.7s` pauses.
+   - **First 10 Words Hard Rule:** Must deliver a complete high-tension curiosity-gap hook (paradox, anomaly, counterintuitive claim). Throat-clearing, greetings, dates-first openings, or generic framing are banned and blocked by automated pre-render validation.
+4. **Word-Highlight Captions & Persistent Audio-Reactive Waveform**:
+   - **Active Captions (`72%` Y):** 3–5 word phrases with word-level active color highlighting and widow/orphan prevention (`text-wrap: balance` + `\u00A0`).
+   - **Audio-Reactive Waveform:** Persistent bottom waveform in `compositions/backdrop.html` driven by the real 30 fps RMS amplitude envelope (`src/audio_envelope.json`) extracted from `narration.mp3` across all 2D/3D cuts.
+5. **100% Free Audio, Social Metadata & Post-Render Cleanup**:
+   - Default voice **`en-GB-SoniaNeural`** (Edge) / **`bf_emma`** (Kokoro-82M) + procedural ambient pad (`src/ambient.wav`).
+   - Save `social_metadata.md` and paste social copy in chat at render confirmation.
+   - Immediately after verifying `Render/<slug>.mp4`, run `scripts/post-render-cleanup.mjs` to purge temp caches/frames while keeping clean sources (`src/`, `index.html`, `compositions/`, `narration.mp3`, `captions.json`, `social_metadata.md`, `package.json`).
 
 ---
 
 ## 5-Step Preview-First Workflow
 
 ### Step 1: Preflight & Topic Grounding
-1. Run the preflight check in the target project directory:
+1. Run preflight in the topic project folder:
    ```powershell
    powershell -ExecutionPolicy Bypass -File "$HOME\.gemini\config\skills\calm-explainer\scripts\preflight.ps1"
    ```
-   Confirm Node.js ≥ 22, `ffmpeg`/`ffprobe`, Chrome, and `hyperframes` are ready.
-2. Research the topic (`search_web` when factual accuracy matters) and note 2–4 verified facts or numbers. Do not invent statistics.
-3. Choose visual polarity: **Dark Glowing** (default) or **Light Contrast** (bright/airy topics).
+2. Research verified topic facts (`search_web` when factual accuracy matters) and pick theme polarity (`dark` default or `light`).
 
-### Step 2: Hook, Script & Storyboard
+### Step 2: Hook, Storyboard & Hook Validation
 Read **[references/script-and-hooks.md](./references/script-and-hooks.md)**.
-1. Write a 4–5 beat narration JSON (`narration.json`) totaling **100–135 words**:
-   - **Beat 1 (Hook)**: First **5–10 words** are a calm scroll-stopper paired with immediate Frame 0 visual motion (never black).
-   - **Beats 2–4**: One concrete mental model or object morphing continuously as the voice names each step.
-   - **Beat 5**: Quiet resonant closing thought (hold final visual ≥ 2.0 s).
-   - Assign **either** a top chapter header **or** a Liquid Glass `callout` (`label`, `value`) per beat—never both.
-2. Audit every line against `no-ai-slop` (zero *"It's not X, it's Y"*, *"In a world where..."*, *"Unlock"*, *"Game-changer"*, or em-dash crutches), and run the automated opening-hook check before audio generation:
+1. Draft `src/narration.json` (`100–135` words, 4–5 beats) assigning each beat's `medium` (`"3d"` or `"2d"`), distinct `visualObject`, and mutually exclusive chapter header or `callout`.
+2. Audit against `no-ai-slop` and validate the first 10 words before audio synthesis:
    ```bash
-   node "$HOME/.gemini/config/skills/calm-explainer/scripts/generate-narration.mjs" --input narration.json --validate-only
-   ```
-   If the first 10 words fail validation (throat-clearing, dates-first, generic framing, or missing concrete tension), rewrite `beats[0].text` before proceeding.
-
-### Step 3: Generate Free Narration, Timestamps & Ambient Audio
-1. Synthesize narration and word/phrase timings into `assets/audio/`:
-   ```bash
-   node "$HOME/.gemini/config/skills/calm-explainer/scripts/generate-narration.mjs" --input narration.json --out-dir assets/audio --engine auto
-   ```
-2. Generate the calming ambient pad + soft transition swells matched to `assets/audio/narration_meta.json`:
-   ```bash
-   node "$HOME/.gemini/config/skills/calm-explainer/scripts/generate-ambient-audio.mjs" --meta assets/audio/narration_meta.json --out assets/audio/ambient.wav
+   node "$HOME/.gemini/config/skills/calm-explainer/scripts/generate-narration.mjs" --input src/narration.json --validate-only
    ```
 
-### Step 4: Compose 9:16 HyperFrames Scenes & Verify
-Read **[references/visual-motion-system.md](./references/visual-motion-system.md)** and **[references/liquid-captions.md](./references/liquid-captions.md)**.
-1. Initialize `index.html` (`1080×1920`, `30` fps, `data-duration="<totalDuration>"`) with `compositions/backdrop.html` (2.5D particle drift + SVG noise grain overlay) and modular `compositions/beat-1.html`…`beat-N.html` scenes (`<template>` + `#root` + `window.__timelines[id] = tl`).
-2. Author `compositions/captions.html` (`data-track-kind="captions"`) at `top: 72%` with `data-layout-allow-safe-zone data-layout-allow-caption-zone`, word-level active color highlighting, widow-free wrapping, and mutually exclusive callout badges.
-3. Mount `<audio id="narration-track" ...>` (`data-volume="1"`) and `<audio id="ambient-track" ...>` (`data-volume="0.42"`, `data-fade-in="1.2"`, `data-fade-out="2.0"`).
-4. Enforce the HyperFrames Contract (`gsap.timeline({ paused: true })`, `gsap.fromTo`, no `repeat: -1`, no `Date.now()`/unseeded `Math.random()`, no CSS `transform` on GSAP targets, no `display`/`visibility`/`autoAlpha` tweens on `.clip`), then run `npx hyperframes check --json` and `npx hyperframes snapshot --at 0.5,<midpoints>` to inspect visually.
+### Step 3: Generate Narration, RMS Waveform Envelope & Ambient Pad
+1. Synthesize `narration.mp3`, `captions.json`, `src/narration_meta.json`, and 30 fps `src/audio_envelope.json` (override anytime with `--voice`, `--speed`, `--pitch`):
+   ```bash
+   node "$HOME/.gemini/config/skills/calm-explainer/scripts/generate-narration.mjs" --input src/narration.json --out-dir . --src-dir src --engine auto --voice en-GB-SoniaNeural
+   ```
+   | Prompt Tone / Preset | Edge Neural (`--voice`) | Kokoro-82M | Vibe |
+   | :--- | :--- | :--- | :--- |
+   | **`calm-british-female` (Default)** | `en-GB-SoniaNeural` | `bf_emma` | Calm, soothing, serene British female |
+   | **`warm-us-male`** | `en-US-AndrewMultilingualNeural` | `am_michael` | Warm, conversational US male |
+   | **`warm-us-female`** | `en-US-AvaMultilingualNeural` | `af_heart` | Warm, gentle, intimate US female |
+   | **`deep-doc-male`** | `en-US-BrianMultilingualNeural` | `am_adam` | Deep, grounded documentary US male |
+   | **`measured-british-male`** | `en-GB-RyanNeural` | `bm_george` | Measured, composed British male |
 
-### Step 5: Preview-First Review, Social Bundle & Final Render
-1. Start the interactive Studio preview (`--foreground --no-open` as a daemon in non-TTY agent environments; verify `http://localhost:3002` returns `200`):
+2. Generate the procedural ambient pad matched to `src/narration_meta.json`:
+   ```bash
+   node "$HOME/.gemini/config/skills/calm-explainer/scripts/generate-ambient-audio.mjs" --meta src/narration_meta.json --out src/ambient.wav
+   ```
+
+### Step 4: Compose Alternating 3D/2D Scenes & Verify
+Read **[references/3d-wireframe-architecture.md](./references/3d-wireframe-architecture.md)**, **[references/visual-motion-system.md](./references/visual-motion-system.md)**, and **[references/liquid-captions.md](./references/liquid-captions.md)**.
+1. Author `index.html` (`1080×1920`, `30` fps), persistent `compositions/backdrop.html` (with `src/audio_envelope.json`-driven bottom waveform + grain), alternating `compositions/beat-1.html`…`beat-N.html` (pure 3D Three.js wireframe-glass or pure 2D glowing SVG), and `compositions/captions.html` (`72%` height).
+2. Mount `<audio id="narration-track" src="narration.mp3" data-volume="1" ...>` and `<audio id="ambient-track" src="src/ambient.wav" data-volume="0.42" ...>`.
+3. Enforce the HyperFrames Contract (`window.__timelines[id] = tl`, `fromTo`, zero `repeat: -1`, zero `requestAnimationFrame` or unseeded `Math.random()`), then run `npx hyperframes check --json` and `npx hyperframes snapshot --at 0.5,<midpoints>`.
+
+### Step 5: Preview-First Review, Render & Post-Render Cleanup
+1. Launch preview (`--foreground --no-open` as a daemon in non-TTY agent environments; verify `http://localhost:3002` returns `200`):
    ```bash
    npx hyperframes preview --foreground --no-open
    ```
-2. Generate and save `social_metadata.md` in the project folder following **[references/script-and-hooks.md](./references/script-and-hooks.md)** (YouTube Shorts Title `< 60` chars, 2–3 sentence YouTube Shorts Description + 3–5 hashtags, and humanized Instagram Reels Caption + 5 hashtags).
-3. **Stop and wait for user review:** share the preview URL, brief storyboard summary, and the ready-to-paste social copy block directly in chat when asking to confirm rendering. Render only after confirmation:
+2. Generate `social_metadata.md`, share the preview URL + storyboard summary + ready-to-paste social copy in chat, and **wait for user confirmation**.
+3. On confirmation, export master MP4 to `Render/<slug>.mp4`, verify via `ffprobe`, and immediately run automatic post-render cleanup:
    ```bash
-   npx hyperframes render --quality delivery -o renders/explainer.mp4
-   ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of json renders/explainer.mp4
+   npx hyperframes render --quality delivery -o Render/explainer.mp4
+   ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of json Render/explainer.mp4
+   node "$HOME/.gemini/config/skills/calm-explainer/scripts/post-render-cleanup.mjs" --video Render/explainer.mp4
    ```
 
 ---
 
 ## References & Scripts
-- **[Visual & Motion System](./references/visual-motion-system.md)** | **[Liquid Glass & AI-Glow Captions](./references/liquid-captions.md)** | **[Script, Hooks & Pacing](./references/script-and-hooks.md)**
-- **[Preflight](./scripts/preflight.ps1)** | **[Narration Generator](./scripts/generate-narration.mjs)** | **[Ambient Audio Generator](./scripts/generate-ambient-audio.mjs)**
+- **[3D Wireframe Architecture](./references/3d-wireframe-architecture.md)** | **[Visual & Motion System](./references/visual-motion-system.md)**
+- **[Liquid Glass & Word Captions](./references/liquid-captions.md)** | **[Script, Hooks & Social Bundle](./references/script-and-hooks.md)**
+- **[Preflight](./scripts/preflight.ps1)** | **[Narration & Envelope](./scripts/generate-narration.mjs)** | **[Ambient Audio](./scripts/generate-ambient-audio.mjs)** | **[Post-Render Cleanup](./scripts/post-render-cleanup.mjs)**

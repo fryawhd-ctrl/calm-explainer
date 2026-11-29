@@ -2,13 +2,15 @@
 
 ## 1. The 45–60s Calm Beat Sheet (`100–135` Words)
 
-Target spoken cadence: **125–140 words per minute** (calm, unhurried, ~0.4–0.7s pause between beats).
+Target spoken cadence: **125–140 words per minute** (calm, unhurried, ~0.4–0.7s pause between beats). Plan **3–4+ distinct visual objects** and alternate **Full 3D** (`3d`) and **Full 2D** (`2d`) beats based on narrative context:
+- **`3d` (Three.js Translucent Wireframe Glass):** Physical objects, artifacts, machinery, anatomy, geography, or spatial reveals.
+- **`2d` (Glowing SVG / GSAP):** Abstract rules, timelines, ratios, schematic maps, or cause-and-effect flows.
 
 | Beat | Window | Word Budget | Role |
 | :--- | :--- | :--- | :--- |
-| **1. Scroll-Stopper Hook** | `0–5s` | 8–14 words (first 5–10 words carry the hook) | Quiet paradox, counter-intuitive truth, or vivid sensory question that makes the viewer pause without loud hype |
-| **2. Grounding** | `5–16s` | 22–30 words | Anchor the abstract topic in an everyday sensation, object, or moment |
-| **3. Mechanism (Morph)** | `16–38s` | 40–52 words | Walk through 2–3 clear steps while one glowing vector diagram transforms on screen |
+| **1. Scroll-Stopper Hook** | `0–5s` | 8–14 words (first 10 words carry hook) | Immediate paradox, anomaly, or counterintuitive claim (paired with Frame 0 visual motion) |
+| **2. Grounding** | `5–16s` | 22–30 words | Anchor the topic in an everyday object or physical spatial scene |
+| **3. Mechanism (Alternating 3D/2D)** | `16–38s` | 40–52 words | Walk through 2–3 steps across distinct 2D/3D visual metaphors |
 | **4. Key Insight (Payoff)** | `38–50s` | 20–26 words | Deliver the core takeaway; trigger the final Liquid Glass AI-glow callout badge |
 | **5. Quiet Resonance** | `50–58s` | 10–15 words | One serene closing line; hold final visual calmly for `>= 2.0s` |
 
@@ -35,32 +37,38 @@ Every narration MUST open with a complete, high-tension curiosity-gap hook insid
 
 ---
 
-## 3. `narration.json` Contract (Input for `generate-narration.mjs`)
+## 3. `src/narration.json` Contract (Input for `generate-narration.mjs`)
 
-Write `narration.json` in the project root before running Step 3:
+Write `src/narration.json` before running Step 3:
 
 ```json
 {
-  "title": "Why Saccadic Masking Saves Your Sanity",
+  "title": "Why Your Eyes Go Blind Every Few Seconds",
   "theme": "dark",
   "voice": {
-    "kokoro": "af_heart",
-    "edge": "en-US-AvaMultilingualNeural",
-    "speed": 0.92
+    "preset": "calm-british-female",
+    "kokoro": "bf_emma",
+    "edge": "en-GB-SoniaNeural",
+    "speed": 0.92,
+    "pitch": "default"
   },
   "pauseBetweenBeatsSec": 0.5,
   "beats": [
     {
       "id": "beat-1",
-      "text": "Your eyes actually go blind dozens of times every minute. Yet the world in front of you feels completely still.",
+      "medium": "3d",
+      "visualObject": "Wireframe translucent glass eyeball & optic lens",
+      "text": "Your eyes go completely blind dozens of times every minute. Yet the room around you feels perfectly still.",
       "callout": {
-        "label": "HIDDEN PAUSE",
+        "label": "SACCADIC MASKING",
         "value": "40+ micro-blinds / min"
       }
     },
     {
       "id": "beat-2",
-      "text": "Every time your gaze jumps from one word to the next, your brain briefly mutes the blurred motion.",
+      "medium": "2d",
+      "visualObject": "Curved saccade gaze arc between two focal anchors",
+      "text": "Every time your gaze shifts between two points, your eyeball whips across the frame in a sudden arc.",
       "callout": null
     }
   ]
@@ -87,7 +95,7 @@ Every time your eyes dart between two words, your brain temporarily dims incomin
 #neuroscience #visualperception #humanbrain #psychologyfacts
 
 ## Instagram Reels Caption
-<!-- Clean, human-sounding editorial hook (no AI buzzwords or em-dash spam), brief takeaway, subtle engagement prompt, 5 targeted hashtags -->
+<!-- Clean, human-sounding editorial hook (no AI buzzwords or em-dash spam), brief takeaway, subtle prompt, 5 hashtags -->
 Your eyes go blind dozens of times every minute, yet the room around you stays completely still.
 
 Your brain mutes the blur mid-glance and fills the missing moment backward in time. Next time you scan a page, notice how steady the lines feel.

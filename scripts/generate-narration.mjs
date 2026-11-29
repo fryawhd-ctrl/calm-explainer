@@ -164,7 +164,45 @@ async function synthSentenceKokoro({ hf, text, voice, speed, outWav }) {
   }
 }
 
-async function synthSentenceEdge({ text, voice, speed, tmpDir, outWav, ffmpeg }) {
+const VOICE_PRESETS = {
+  "calm-british-female": { edge: "en-GB-SoniaNeural", kokoro: "bf_emma" },
+  "warm-us-male": { edge: "en-US-AndrewMultilingualNeural", kokoro: "am_michael" },
+  "warm-us-female": { edge: "en-US-AvaMultilingualNeural", kokoro: "af_heart" },
+  "deep-doc-male": { edge: "en-US-BrianMultilingualNeural", kokoro: "am_adam" },
+  "measured-british-male": { edge: "en-GB-RyanNeural", kokoro: "bm_george" },
+};
+
+function resolveVoiceConfig(script, args, requestedEngine) {
+  let kokoroVoice = script.voice?.kokoro || "bf_emma";
+  let edgeVoice = script.voice?.edge || "en-GB-SoniaNeural";
+  let engine = requestedEngine === "edge" ? "edge" : "kokoro";
+
+  const presetKey = args.voice && VOICE_PRESETS[args.voice] ? args.voice : script.voice?.preset;
+  if (presetKey && VOICE_PRESETS[presetKey]) {
+    if (!args.voice && !script.voice?.kokoro) kokoroVoice = VOICE_PRESETS[presetKey].kokoro;
+    if (!args.voice && !script.voice?.edge) edgeVoice = VOICE_PRESETS[presetKey].edge;
+    if (args.voice && VOICE_PRESETS[args.voice]) {
+      kokoroVoice = VOICE_PRESETS[args.voice].kokoro;
+      edgeVoice = VOICE_PRESETS[args.voice].edge;
+    }
+  }
+
+  if (typeof args.voice === "string" && !VOICE_PRESETS[args.voice]) {
+    if (/^[a-z]{2}-[A-Z]{2}-/i.test(args.voice) || /Neural$/i.test(args.voice)) {
+      edgeVoice = args.voice;
+      if (requestedEngine === "auto") engine = "edge";
+    } else if (/^[a-z]{2}_[a-z0-9_]+$/i.test(args.voice)) {
+      kokoroVoice = args.voice;
+      if (requestedEngine === "auto") engine = "kokoro";
+    }
+  }
+
+  const speed = Number(args.speed ?? script.voice?.speed ?? 0.92);
+  const pitch = String(args.pitch ?? script.voice?.pitch ?? "default");
+  return { kokoroVoice, edgeVoice, speed, pitch, activeEngine: engine };
+}
+
+async function synthSentenceEdge({ text, voice, speed, pitch, tmpDir, outWav, ffmpeg }) {
   const projectRequire = createRequire(path.join(process.cwd(), "package.json"));
   const { MsEdgeTTS, OUTPUT_FORMAT } = projectRequire("msedge-tts");
   const tts = new MsEdgeTTS();
@@ -175,10 +213,13 @@ async function synthSentenceEdge({ text, voice, speed, tmpDir, outWav, ffmpeg })
 
   const pct = Math.round((speed - 1.0) * 100);
   const rateStr = `${pct >= 0 ? "+" : ""}${pct}%`;
+  const prosody = { rate: rateStr };
+  if (pitch && pitch !== "default") prosody.pitch = pitch;
+
   const segDir = path.join(tmpDir, `edge_${Date.now()}_${Math.floor(Math.random() * 1e5)}`);
   fs.mkdirSync(segDir, { recursive: true });
   try {
-    const { audioFilePath, metadataFilePath } = await tts.toFile(segDir, text, { rate: rateStr });
+    const { audioFilePath, metadataFilePath } = await tts.toFile(segDir, text, prosody);
     to44kMonoWav(ffmpeg, audioFilePath, outWav);
     let words = [];
     if (metadataFilePath && fs.existsSync(metadataFilePath)) {
@@ -284,10 +325,69 @@ function validateOpeningHook(openingText) {
   return { ok: errors.length === 0, firstTenWords: firstTenText, wordCount: words.length, errors };
 }
 
+/**
+ * Extract a smooth 30 fps [0..1] RMS amplitude envelope directly from a 44.1kHz 16-bit mono PCM WAV.
+ */
+function extractRmsEnvelopeFromWav(wavPath, fps = 30) {
+  const buf = fs.readFileSync(wavPath);
+  let sampleRate = 44100;
+  let dataOffset = -1;
+  let dataSize = 0;
+  let offset = 12;
+
+  while (offset + 8 <= buf.length) {
+    const chunkId = buf.toString("ascii", offset, offset + 4);
+    const chunkSize = buf.readUInt32LE(offset + 4);
+    if (chunkId === "fmt " && chunkSize >= 16) {
+      sampleRate = buf.readUInt32LE(offset + 12);
+    } else if (chunkId === "data") {
+      dataOffset = offset + 8;
+      dataSize = Math.min(chunkSize, buf.length - dataOffset);
+      break;
+    }
+    offset += 8 + chunkSize + (chunkSize % 2);
+  }
+
+  if (dataOffset < 0 || dataSize <= 0) {
+    throw new Error(`Invalid PCM WAV (missing data chunk): ${wavPath}`);
+  }
+
+  const totalSamples = Math.floor(dataSize / 2);
+  const winSize = Math.max(1, Math.round(sampleRate / fps));
+  const rawRms = [];
+
+  for (let start = 0; start < totalSamples; start += winSize) {
+    const end = Math.min(totalSamples, start + winSize);
+    let sumSq = 0;
+    for (let i = start; i < end; i++) {
+      const s = buf.readInt16LE(dataOffset + i * 2) / 32768;
+      sumSq += s * s;
+    }
+    rawRms.push(Math.sqrt(sumSq / Math.max(1, end - start)));
+  }
+
+  // Normalize relative to active speech RMS (typically ~0.18-0.24 at -16 LUFS) with gentle smoothing
+  const sorted = [...rawRms].sort((a, b) => a - b);
+  const p95 = sorted[Math.floor(sorted.length * 0.95)] || 0.2;
+  const refPeak = Math.max(0.08, p95);
+
+  let smoothed = 0;
+  const samples = rawRms.map((val) => {
+    const norm = Math.min(1, val / refPeak);
+    const alpha = norm > smoothed ? 0.45 : 0.18;
+    smoothed = smoothed + alpha * (norm - smoothed);
+    return Number(smoothed.toFixed(4));
+  });
+
+  return { fps, durationSec: Number((totalSamples / sampleRate).toFixed(3)), samples };
+}
+
 async function main() {
   const args = parseArgs(process.argv);
-  const inputPath = path.resolve(args.input || "narration.json");
-  const outDir = path.resolve(args["out-dir"] || "assets/audio");
+  const defaultInput = fs.existsSync(path.resolve("src/narration.json")) ? "src/narration.json" : "narration.json";
+  const inputPath = path.resolve(args.input || defaultInput);
+  const outDir = path.resolve(args["out-dir"] || ".");
+  const srcDir = path.resolve(args["src-dir"] || "src");
   const requestedEngine = String(args.engine || "auto").toLowerCase();
   const validateOnly = Boolean(args["validate-only"]);
 
@@ -309,8 +409,9 @@ async function main() {
     for (const err of hookCheck.errors) console.error(`  - ${err}`);
     process.exit(1);
   }
+  const voiceConfig = resolveVoiceConfig(script, args, requestedEngine);
   if (validateOnly) {
-    console.log(JSON.stringify({ ok: true, hookCheck }, null, 2));
+    console.log(JSON.stringify({ ok: true, hookCheck, voiceConfig }, null, 2));
     return;
   }
 
@@ -318,19 +419,18 @@ async function main() {
   const ffprobe = resolveFfmpegTool("ffprobe");
   const hf = resolveHyperframesBin();
 
-  const kokoroVoice = script.voice?.kokoro || "af_heart";
-  const edgeVoice = script.voice?.edge || "en-US-AvaMultilingualNeural";
-  const speed = Number(script.voice?.speed ?? 0.92);
+  const { kokoroVoice, edgeVoice, speed, pitch, activeEngine: resolvedEngine } = voiceConfig;
   const beatPause = Number(script.pauseBetweenBeatsSec ?? 0.5);
   const sentencePause = 0.28;
   const leadInSec = 0.35;
 
   fs.mkdirSync(outDir, { recursive: true });
-  const tmpDir = path.join(outDir, ".tmp_tts");
+  fs.mkdirSync(srcDir, { recursive: true });
+  const tmpDir = path.join(srcDir, ".tmp_tts");
   fs.rmSync(tmpDir, { recursive: true, force: true });
   fs.mkdirSync(tmpDir, { recursive: true });
 
-  let activeEngine = requestedEngine === "edge" ? "edge" : "kokoro";
+  let activeEngine = resolvedEngine;
   const concatFiles = [];
   const leadSilence = path.join(tmpDir, "lead_silence.wav");
   makeSilenceWav(ffmpeg, leadSilence, leadInSec);
@@ -368,6 +468,7 @@ async function main() {
           text: sentence,
           voice: edgeVoice,
           speed,
+          pitch,
           tmpDir,
           outWav: normWav,
           ffmpeg,
@@ -453,19 +554,30 @@ async function main() {
   );
   if (joinRes.status !== 0) throw new Error(`Concat failed: ${joinRes.stderr}`);
 
-  const finalNarration = path.join(outDir, "narration.wav");
+  const normWav = path.join(tmpDir, "narration_norm.wav");
   const normRes = spawnSync(
     ffmpeg,
-    ["-y", "-i", rawJoined, "-af", "loudnorm=I=-16:TP=-1.5:LRA=9", "-ar", "44100", "-ac", "1", finalNarration],
+    ["-y", "-i", rawJoined, "-af", "loudnorm=I=-16:TP=-1.5:LRA=9", "-ar", "44100", "-ac", "1", normWav],
     { encoding: "utf8" }
   );
   if (normRes.status !== 0) throw new Error(`Loudnorm failed: ${normRes.stderr}`);
 
+  const finalNarration = path.join(outDir, "narration.mp3");
+  const mp3Res = spawnSync(
+    ffmpeg,
+    ["-y", "-i", normWav, "-codec:a", "libmp3lame", "-q:a", "2", "-ar", "44100", "-ac", "1", finalNarration],
+    { encoding: "utf8" }
+  );
+  if (mp3Res.status !== 0) throw new Error(`MP3 encode failed: ${mp3Res.stderr}`);
+
+  const envelope = extractRmsEnvelopeFromWav(normWav, 30);
   const totalDurationSec = Number(probeDurationSec(ffprobe, finalNarration).toFixed(3));
   const captionsOut = path.join(outDir, "captions.json");
-  const metaOut = path.join(outDir, "narration_meta.json");
+  const metaOut = path.join(srcDir, "narration_meta.json");
+  const envelopeOut = path.join(srcDir, "audio_envelope.json");
 
   fs.writeFileSync(captionsOut, JSON.stringify({ phrases, callouts }, null, 2), "utf8");
+  fs.writeFileSync(envelopeOut, JSON.stringify(envelope), "utf8");
   fs.writeFileSync(
     metaOut,
     JSON.stringify(
@@ -474,6 +586,8 @@ async function main() {
         theme: script.theme || "dark",
         engine: activeEngine,
         voice: activeEngine === "kokoro" ? kokoroVoice : edgeVoice,
+        speed,
+        pitch,
         totalDurationSec,
         beats: beatMeta,
       },
@@ -484,7 +598,13 @@ async function main() {
   );
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  console.log(JSON.stringify({ ok: true, engine: activeEngine, finalNarration, captionsOut, metaOut, totalDurationSec }, null, 2));
+  console.log(
+    JSON.stringify(
+      { ok: true, engine: activeEngine, finalNarration, captionsOut, metaOut, envelopeOut, totalDurationSec },
+      null,
+      2
+    )
+  );
 }
 
 main().catch((err) => {

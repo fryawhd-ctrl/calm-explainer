@@ -39,8 +39,8 @@ function resolveTool(name) {
 }
 
 const args = parseArgs(process.argv);
-const metaPath = path.resolve(args.meta || "assets/audio/narration_meta.json");
-const outPath = path.resolve(args.out || "assets/audio/ambient.wav");
+const metaPath = path.resolve(args.meta || "src/narration_meta.json");
+const outPath = path.resolve(args.out || "src/ambient.wav");
 const theme = args.theme || "dark";
 
 if (!fs.existsSync(metaPath)) {
