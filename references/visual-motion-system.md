@@ -99,4 +99,5 @@ tl.fromTo(proxy, { t: 0 }, {
 - **2.5D Parallax:** Slow continuous `scale: 1.0 → 1.05` drift on `.hero-stage`, `0.3×` drift on Mulberry32-seeded background particles.
 - **Anti-Banding Grain:** Static deterministic SVG `feTurbulence` overlay (`opacity: 0.045`, `mix-blend-mode: overlay`, `data-layout-ignore`) in `backdrop.html`.
 - **Single-Source-of-Truth Grid Math (2D Maps/Diagrams):** Derive `(x, y)` coordinates strictly from `col`/`row` grid helpers rather than ad-hoc hardcoded pixel offsets.
+- **Unified Shape + Label Center Anchoring:** Wrap every 2D circle, pill, or box and its label inside one `<g transform="translate(cx, cy)">` (shape centered at `(0, 0)`, `<text x="0" y="0" text-anchor="middle" dominant-baseline="central">`)—or one Flexbox node centered via `translate(-50%, -50%)`—with `>= 16px` inner padding and connector endpoints computed mathematically from `(cx, cy)` and node radius/half-extents (e.g., `cy - r`, `cy + r`, `cx ± r`).
 - **Calm Transitions:** Frame 0 MUST show active hero geometry (never blank). Overlap outgoing blur-fades (`0.55s`) with incoming write-on lines (`0.7s`).
